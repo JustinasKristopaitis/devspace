@@ -30,6 +30,20 @@ echo "$VERSION" > VERSION
 ./build.sh --release
 SIGN_ID="$(security find-identity -v -p codesigning | grep -m1 -o '"Developer ID Application: [^"]*"' | tr -d '"')"
 
+# Notarize and staple the app first, so the copy inside the disk image works offline too.
+notarize() {
+    echo "▸ Notarizing $(basename "$1") with Apple (usually 1–5 minutes)…"
+    xcrun notarytool submit "$1" --keychain-profile "$NOTARY_PROFILE" --wait | tee "$DIST/notary.log"
+    if ! grep -q "status: Accepted" "$DIST/notary.log"; then
+        echo "✗ Not notarized. Details: xcrun notarytool log <id above> --keychain-profile $NOTARY_PROFILE" >&2
+        exit 1
+    fi
+}
+notarize "$DIST/DevSpace.zip"
+xcrun stapler staple -q "$DIST/DevSpace.app"
+rm -f "$DIST/DevSpace.zip"
+ditto -c -k --keepParent "$DIST/DevSpace.app" "$DIST/DevSpace.zip"
+
 echo "▸ Disk image"
 STAGE="$(mktemp -d)"
 ditto "$DIST/DevSpace.app" "$STAGE/DevSpace.app"
@@ -37,19 +51,10 @@ ln -s /Applications "$STAGE/Applications"
 rm -f "$DIST/DevSpace.dmg"
 hdiutil create -volname DevSpace -srcfolder "$STAGE" -format UDZO -quiet "$DIST/DevSpace.dmg"
 codesign --sign "$SIGN_ID" --timestamp "$DIST/DevSpace.dmg"
-
-echo "▸ Notarizing with Apple (usually 1–5 minutes)…"
-xcrun notarytool submit "$DIST/DevSpace.dmg" --keychain-profile "$NOTARY_PROFILE" --wait | tee "$DIST/notary.log"
-if ! grep -q "status: Accepted" "$DIST/notary.log"; then
-    echo "✗ Not notarized. Details: xcrun notarytool log <id above> --keychain-profile $NOTARY_PROFILE" >&2
-    exit 1
-fi
-# The ticket covers the app inside the disk image too, so both can be stapled for offline checks.
+notarize "$DIST/DevSpace.dmg"
 xcrun stapler staple -q "$DIST/DevSpace.dmg"
-xcrun stapler staple -q "$DIST/DevSpace.app"
-rm -f "$DIST/DevSpace.zip"
-ditto -c -k --keepParent "$DIST/DevSpace.app" "$DIST/DevSpace.zip"
 spctl --assess --type open --context context:primary-signature -v "$DIST/DevSpace.dmg"
+xcrun stapler validate -q "$STAGE/DevSpace.app" && echo "✓ app inside the disk image is stapled"
 
 echo "▸ Update feed"
 SIGNATURE="$("$SPARKLE_BIN/sign_update" --account "$SPARKLE_ACCOUNT" "$DIST/DevSpace.zip")"
