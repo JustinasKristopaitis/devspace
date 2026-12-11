@@ -29,6 +29,8 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
 cp "$BIN_DIR/$APP_NAME" "$APP/Contents/MacOS/$APP_NAME"
 ditto "$BIN_DIR/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
+cp LICENSE "$APP/Contents/Resources/LICENSE.txt"
+cp .build/artifacts/sparkle/Sparkle/LICENSE "$APP/Contents/Resources/Sparkle-LICENSE.txt"
 
 ICONSET="$(mktemp -d)/AppIcon.iconset"
 swift Scripts/make-icon.swift "$ICONSET"
@@ -55,6 +57,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
     <key>NSHighResolutionCapable</key><true/>
+    <key>NSHumanReadableCopyright</key><string>© 2026 Justinas Kristopaitis · MIT License</string>
     <key>NSAppleEventsUsageDescription</key><string>DevSpace asks for your administrator password to remove root-owned simulator caches.</string>
     $FEED
     <key>SUPublicEDKey</key><string>$SPARKLE_PUBLIC_KEY</string>

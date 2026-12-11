@@ -28,7 +28,8 @@ struct DevSpaceApp: App {
         }
         .defaultSize(width: 1120, height: 760)
         .commands {
-            CommandGroup(after: .appInfo) {
+            CommandGroup(replacing: .appInfo) {
+                Button("About DevSpace") { About.show() }
                 if Updates.shared.isAvailable { CheckForUpdatesButton() }
             }
             CommandGroup(after: .newItem) {

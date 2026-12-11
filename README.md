@@ -1,10 +1,28 @@
 # DevSpace
 
-A small macOS app for developers that shows free disk space and cleans developer caches **without slowing down your next build**.
+A small Mac app that shows what fills your disk and frees space safely: developer caches **without slowing down your next build**, plus apps and files you haven't used for months.
+
+**[⬇ Download DevSpace for Mac](https://github.com/JustinasKristopaitis/devspace/releases/latest/download/DevSpace.dmg)** · macOS 14 or newer · free and open source · updates itself
 
 The usual problem: the disk fills up mid-build, you delete all of DerivedData and `~/.gradle`, and the next builds take forever. DevSpace marks every item with what deleting it will cost you, and **Smart Clean** only picks what you won't notice.
 
-It works for iOS, Android and KMP developers, and also for people on VS Code, Cursor, IntelliJ, Docker, Node, Python, Go, Rust, JVM and more. Turn off whatever you don't use in Settings → Sources.
+It works for iOS, Android and KMP developers, and also for people on VS Code, Cursor, IntelliJ, Docker, Node, Python, Go, Rust, JVM and more. Not a developer? **Unused apps** and **Old files** find forgotten installers, videos and apps, and everything you don't use can be turned off in Settings → Sources.
+
+## Install
+
+1. **[Download DevSpace.dmg](https://github.com/JustinasKristopaitis/devspace/releases/latest/download/DevSpace.dmg)**
+2. Open it and drag **DevSpace** to **Applications**.
+3. Open DevSpace from Applications (or Spotlight). It's signed and notarized by Apple, so it opens like any other app.
+
+The first time, macOS asks whether DevSpace may look in Desktop, Documents and Downloads: that's for **Old files**. No Terminal, Xcode or Homebrew needed.
+
+**Updates** come by themselves: when there's a new version, DevSpace offers to install it (or Settings → General → Check for Updates).
+
+**Uninstall**: quit DevSpace (menu bar icon → Quit) and drag it from Applications to the Trash. Its settings and log are in `~/Library/Application Support/DevSpace`, `~/Library/Logs/DevSpace` and `~/Library/Preferences/com.devspace.cleaner.plist`.
+
+## Privacy
+
+DevSpace runs entirely on your Mac: no account, no analytics, no tracking. It looks at file names, sizes and dates to measure what can be cleaned, and nothing about your files leaves your Mac. The only network request is the daily update check to GitHub (`appcast.xml`), which you can turn off in Settings → General. Everything it cleans is written to a log (Help → Show Cleanup Log).
 
 ## What it finds
 
@@ -19,7 +37,8 @@ It works for iOS, Android and KMP developers, and also for people on VS Code, Cu
 | **Languages & packages** | npm, Yarn, pnpm, Bun, Deno, Electron, Playwright, Cypress, Puppeteer · pip, uv, Poetry, Conda, pre-commit · Go build & module cache · Cargo · Maven, Ivy, Coursier, sbt, SDKMAN · Dart/Flutter, NuGet, Bundler · ccache, sccache · Terraform, kubectl, gcloud · Hugging Face, PyTorch, Ollama, LM Studio |
 | **Claude** | Claude Code MCP/debug logs, old CLI versions, old sessions; Claude app caches, VM image, simulator builds |
 | **Repositories** | Build outputs and dependencies in your git repos: Gradle, Xcode, SwiftPM, Cargo `target/`, Flutter, Next/Nuxt/Turbo/Parcel/Angular caches, `node_modules/`, Python venvs and caches, .NET `bin/obj`, CMake, Zig, Haskell, Terraform, `Pods/` |
-| **Other** | Homebrew, Trash, and **your own cache folders** (Settings → Sources) |
+| **Other** | Homebrew, crash heap dumps (`.hprof`), Trash, and **your own cache folders** (Settings → Sources) |
+| **Unused apps, Old files** | Apps you haven't opened for months with their data, data left by removed apps, big forgotten files (see below) |
 
 ## Your apps & files: Unused apps, Old files
 
@@ -89,13 +108,21 @@ Right-click any item → **Never Include in Smart Clean** to keep it out (Settin
 - Expand any item to see the exact paths and commands. Every clean is written to `~/Library/Logs/DevSpace/cleanup.log`.
 - Files are deleted right away (moving them to the Trash wouldn't free space).
 
-## Install
+## Use
 
-1. Download **DevSpace.dmg** from the latest release: `https://github.com/JustinasKristopaitis/devspace/releases/latest/download/DevSpace.dmg`
-2. Open it and drag **DevSpace** to **Applications**.
-3. Open DevSpace from Applications. The first time, macOS asks for access to Desktop, Documents and Downloads (for Old files).
+- **Menu bar**: free space is always visible and turns red below your threshold. Click it for a breakdown and one-click Smart Clean.
+- **Window**: Overview → Smart Clean card, totals per impact and the biggest items. The sidebar lists each source sorted by size (sources with nothing to clean are hidden). Filter by impact, select per item or per group, search across everything from the toolbar.
+- **Right-click** an item: Show in Finder, Copy Path, exclude from Smart Clean.
+- **Settings** (⌘,):
+  - *General*: "treat as old after N days", "unused after N days" for apps and files, low-space threshold, notification, **opt-in automatic clean of 🟢 items when space is low** (at most once an hour), open at login, updates and About.
+  - *Sources*: turn sources on/off, folders to search for git repos (default: your home folder, 4 levels deep), your own cache folders with an impact level.
+  - *Exclusions*: items you keep out of Smart Clean.
+- **Memory → Running tools**: memory pressure, what each dev tool uses, "Stop Idle Tools". The menu bar shows memory pressure too.
+- The low-space notification has a "Review Smart Clean…" button.
+- Shortcuts: ⌘R rescan, ⌘K Smart Clean, ⌘↩ clean selected.
+- Sizes from the last scan appear instantly (marked ≈) while the new scan measures.
 
-macOS 14 or newer. Updates arrive inside the app: when there's a new version, DevSpace offers to install it (or Settings → General → Check for Updates).
+## Development
 
 ### Build from source
 
@@ -108,7 +135,48 @@ git clone https://github.com/JustinasKristopaitis/devspace.git && cd devspace
 
 `./build.sh` alone builds `dist/DevSpace.app` and `dist/DevSpace.zip`. Without a Developer ID certificate it's signed ad-hoc: fine on your own Mac, but other Macs will warn about it.
 
-## Publishing (maintainer)
+### Command line
+
+```bash
+DS=dist/DevSpace.app/Contents/MacOS/DevSpace
+$DS --dump [--repos] [--paths] [--stale-days 30] [--only editors,docker]   # read-only report
+$DS --dump --only apps,files --old-days 30 --details                       # unused apps and old files with explanations
+$DS --memory                                                               # read-only report of dev tools in memory
+$DS --selftest                                                             # deletion guard, process guard and parser checks
+$DS --snapshot ./shots                                                     # PNG of every screen
+```
+
+### Project layout
+
+```
+Sources/DevSpace/
+  Model.swift            CleanItem, Impact, Category, Blocker
+  System.swift           shell, fast folder sizes (getattrlistbulk), process snapshot, app lookup
+  ScanEngine.swift       runs scanners in parallel, shared rules, size cache, history and log
+  Scanners/              one file per source: what exists, impact, Smart Clean rule
+  Memory/                process table (libproc), dev tool classification, safe stop, memory pressure
+  Cleaner.swift          deletion, admin prompt, live running-state checks, safety guard
+  Store.swift            app state: scan, measure, pre-flight check, clean, auto-clean
+  Updates.swift          in-app updates (Sparkle)
+  About.swift            About panel: author, repository, licenses
+  Views/                 SwiftUI: main window, menu bar, confirm sheet, settings
+build.sh                 release build → .app bundle (+ Sparkle), signed, + zip
+release.sh               notarize and publish a version on GitHub Releases
+Scripts/release.conf     repo, notary profile, update key (nothing secret)
+Scripts/make-icon.swift  draws the app icon
+```
+
+### Adding a tool
+
+Most caches are one line in the `entries` table in `Scanners/ToolchainScanner.swift`:
+
+```swift
+Entry(".cache/mytool", "MyTool cache", "MyTool", "Downloaded again on the next run.", .rebuild, false),
+```
+
+Repo build folders are one `Rule` in `Scanners/RepoScanner.swift` (folder names plus a file that must sit next to them, e.g. `Cargo.toml` for `target/`). Something that needs logic gets its own scanner returning `[CleanItem]`, plus a `Category` case and a line in `ScanEngine.scanner(for:)`. Run `--dump --paths` and `--selftest` before sharing.
+
+### Publishing (maintainer)
 
 Releases are signed with a Developer ID, notarized by Apple and published on GitHub Releases. The app checks `releases/latest/download/appcast.xml` once a day ([Sparkle](https://sparkle-project.org)).
 
@@ -129,56 +197,6 @@ Crash heap dumps in Other"
 
 It builds, signs, notarizes, staples, signs the update, writes the appcast, tags, pushes and creates the GitHub release with `DevSpace.dmg` (first install) and `DevSpace.zip` (updates). Versions must go up.
 
-## Use
+## License
 
-- **Menu bar**: free space is always visible and turns red below your threshold. Click it for a breakdown and one-click Smart Clean.
-- **Window**: Overview → Smart Clean card, totals per impact and the biggest items. The sidebar lists each source sorted by size (sources with nothing to clean are hidden). Filter by impact, select per item or per group, search across everything from the toolbar.
-- **Right-click** an item: Show in Finder, Copy Path, exclude from Smart Clean.
-- **Settings** (⌘,):
-  - *General*: "treat as old after N days", low-space threshold, notification, **opt-in automatic clean of 🟢 items when space is low** (at most once an hour), open at login.
-  - *Sources*: turn sources on/off, folders to search for git repos (default: your home folder, 4 levels deep), your own cache folders with an impact level.
-  - *Exclusions*: items you keep out of Smart Clean.
-- **Memory → Running tools**: memory pressure, what each dev tool uses, "Stop Idle Tools". The menu bar shows memory pressure too.
-- The low-space notification has a "Review Smart Clean…" button.
-- Shortcuts: ⌘R rescan, ⌘K Smart Clean, ⌘↩ clean selected.
-- Sizes from the last scan appear instantly (marked ≈) while the new scan measures.
-
-### Command line
-
-```bash
-DS=dist/DevSpace.app/Contents/MacOS/DevSpace
-$DS --dump [--repos] [--paths] [--stale-days 30] [--only editors,docker]   # read-only report
-$DS --dump --only apps,files --old-days 30 --details                       # unused apps and old files with explanations
-$DS --memory                                                               # read-only report of dev tools in memory
-$DS --selftest                                                             # deletion guard, process guard and parser checks
-$DS --snapshot ./shots                                                     # PNG of every screen
-```
-
-## Project layout
-
-```
-Sources/DevSpace/
-  Model.swift            CleanItem, Impact, Category, Blocker
-  System.swift           shell, fast folder sizes (getattrlistbulk), process snapshot, app lookup
-  ScanEngine.swift       runs scanners in parallel, shared rules, size cache, history and log
-  Scanners/              one file per source: what exists, impact, Smart Clean rule
-  Memory/                process table (libproc), dev tool classification, safe stop, memory pressure
-  Cleaner.swift          deletion, admin prompt, live running-state checks, safety guard
-  Store.swift            app state: scan, measure, pre-flight check, clean, auto-clean
-  Updates.swift          in-app updates (Sparkle)
-  Views/                 SwiftUI: main window, menu bar, confirm sheet, settings
-build.sh                 release build → .app bundle (+ Sparkle), signed, + zip
-release.sh               notarize and publish a version on GitHub Releases
-Scripts/release.conf     repo, notary profile, update key (nothing secret)
-Scripts/make-icon.swift  draws the app icon
-```
-
-### Adding a tool
-
-Most caches are one line in the `entries` table in `Scanners/ToolchainScanner.swift`:
-
-```swift
-Entry(".cache/mytool", "MyTool cache", "MyTool", "Downloaded again on the next run.", .rebuild, false),
-```
-
-Repo build folders are one `Rule` in `Scanners/RepoScanner.swift` (folder names plus a file that must sit next to them, e.g. `Cargo.toml` for `target/`). Something that needs logic gets its own scanner returning `[CleanItem]`, plus a `Category` case and a line in `ScanEngine.scanner(for:)`. Run `--dump --paths` and `--selftest` before sharing.
+[MIT](LICENSE) © 2026 Justinas Kristopaitis. Updates use [Sparkle](https://sparkle-project.org) ([MIT](https://github.com/sparkle-project/Sparkle/blob/2.x/LICENSE)).

@@ -28,13 +28,20 @@ enum Snapshot {
         save(window: mainWindow, to: dir.appendingPathComponent("search.png"))
         store.search = ""
         for (name, view) in SettingsView.pages {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 600), styleMask: [.titled], backing: .buffered, defer: false)
+            // Taller than the real window, so every section is in the picture.
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 1100), styleMask: [.titled], backing: .buffered, defer: false)
             window.contentView = NSHostingView(rootView: view.environmentObject(store).environmentObject(store.settings)
-                .environmentObject(MemoryMonitor.shared).frame(width: 560, height: 600))
+                .environmentObject(MemoryMonitor.shared).frame(width: 560, height: 1100))
             window.orderFront(nil)
             try? await Task.sleep(for: .milliseconds(600))
             save(window: window, to: dir.appendingPathComponent("settings-\(name).png"))
             window.orderOut(nil)
+        }
+        About.show()
+        try? await Task.sleep(for: .seconds(1))
+        if let panel = NSApp.windows.first(where: { $0.isVisible && $0 is NSPanel }) {
+            save(window: panel, to: dir.appendingPathComponent("about.png"))
+            panel.close()
         }
         select(.overview)
         store.startSmartClean()

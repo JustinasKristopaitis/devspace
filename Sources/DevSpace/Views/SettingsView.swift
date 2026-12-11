@@ -120,8 +120,13 @@ private struct UpdatesSection: View {
             } else {
                 LabeledContent("Version", value: updates.version)
             }
+            LabeledContent("Made by \(About.author)") {
+                Link("GitHub", destination: About.repository)
+            }
+            Text("Free and open source under the MIT License. Nothing leaves your Mac except the daily update check.")
+                .font(.caption).foregroundStyle(.secondary)
         } header: {
-            Text("Updates")
+            Text("About")
         }
     }
 }
