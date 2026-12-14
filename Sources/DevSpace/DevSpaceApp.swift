@@ -39,6 +39,7 @@ struct DevSpaceApp: App {
                     .keyboardShortcut("k")
             }
             CommandGroup(after: .help) {
+                Button("Send Feedback…") { Feedback.send() }
                 Button("Show Cleanup Log") { NSWorkspace.shared.open(AppFiles.logFile) }
             }
         }

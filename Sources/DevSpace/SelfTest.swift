@@ -453,6 +453,18 @@ enum SelfTest {
             try? FileManager.default.removeItem(at: folder)
         }
 
+        print("\nFeedback")
+        let subject = Feedback.subject(version: "1.2.3")
+        let mailBody = Feedback.body(details: ["DevSpace 1.2.3 · a&b=c?d+e#f 100%"])
+        let mail = Feedback.url(subject: subject, body: mailBody)
+        let query = mail.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }
+        check(mail?.scheme == "mailto" && query?.path == Feedback.address, "opens a new email to \(Feedback.address)")
+        check(query?.queryItems?.count == 2 && query?.queryItems?.first { $0.name == "subject" }?.value == subject
+              && query?.queryItems?.first { $0.name == "body" }?.value == mailBody,
+              "subject and body survive &, =, ?, +, #, % and line breaks")
+        check(Feedback.questions.allSatisfy { mailBody.contains($0) } && mailBody.contains("Show Cleanup Log"),
+              "has every question and points to the log")
+
         print(failures == 0 ? "\nAll checks passed" : "\n\(failures) checks FAILED")
         exit(failures == 0 ? 0 : 1)
     }

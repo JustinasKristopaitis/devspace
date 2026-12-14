@@ -123,6 +123,9 @@ private struct UpdatesSection: View {
             LabeledContent("Made by \(About.author)") {
                 Link("GitHub", destination: About.repository)
             }
+            LabeledContent("Ideas, problems, questions") {
+                Button("Send Feedback…") { Feedback.send() }
+            }
             Text("Free and open source under the MIT License. Nothing leaves your Mac except the daily update check.")
                 .font(.caption).foregroundStyle(.secondary)
         } header: {

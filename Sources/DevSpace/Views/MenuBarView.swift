@@ -63,6 +63,10 @@ struct MenuBarView: View {
                 Button("Open DevSpace") { open() }
                 Spacer()
                 Button {
+                    Feedback.send()
+                } label: { Image(systemName: "envelope") }
+                    .help("Send Feedback")
+                Button {
                     Task { await store.scan() }
                 } label: { Image(systemName: "arrow.clockwise") }
                     .help("Rescan")

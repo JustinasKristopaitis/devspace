@@ -142,6 +142,7 @@ Right-click any item → **Never Include in Smart Clean** to keep it out (Settin
 - **Memory → Running tools**: memory pressure, what each dev tool uses, "Stop Idle Tools". The menu bar shows memory pressure too.
 - The low-space notification has a "Review Smart Clean…" button.
 - Shortcuts: ⌘R rescan, ⌘K Smart Clean, ⌘↩ clean selected.
+- **Feedback**: Help → Send Feedback… (or the envelope in the menu bar, or Settings → General → About) opens a new email in your mail app with a few short questions and your DevSpace, macOS, Mac and disk details. You see everything before you send it.
 - Sizes from the last scan appear instantly (marked ≈) while the new scan measures.
 
 ## Development
