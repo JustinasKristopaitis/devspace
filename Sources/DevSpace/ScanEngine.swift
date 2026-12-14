@@ -21,6 +21,7 @@ enum ScanEngine {
         case .docker: DockerScanner.scan
         case .toolchains: ToolchainScanner.scan
         case .claude: ClaudeScanner.scan
+        case .appCaches: AppCacheScanner.scan
         case .repos: RepoScanner.scan
         case .other: OtherScanner.scan
         case .apps: AppsScanner.scan

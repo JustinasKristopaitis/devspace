@@ -6,7 +6,7 @@ A small Mac app that shows what fills your disk and frees space safely: develope
 
 The usual problem: the disk fills up mid-build, you delete all of DerivedData and `~/.gradle`, and the next builds take forever. DevSpace marks every item with what deleting it will cost you, and **Smart Clean** only picks what you won't notice.
 
-It works for iOS, Android and KMP developers, and also for people on VS Code, Cursor, IntelliJ, Docker, Node, Python, Go, Rust, JVM and more. Not a developer? **Unused apps** and **Old files** find forgotten installers, videos and apps, and everything you don't use can be turned off in Settings → Sources.
+It works for iOS, Android and KMP developers, and also for people on VS Code, Cursor, IntelliJ, Docker, Node, Python, Go, Rust, JVM and more. Not a developer? **App caches** cleans what your browser, Slack, Teams, Figma, Notion and other apps keep (you stay signed in), and **Unused apps** and **Old files** find forgotten installers, videos and apps. Everything you don't use can be turned off in Settings → Sources.
 
 ## Install
 
@@ -37,6 +37,7 @@ DevSpace runs entirely on your Mac: no account, no analytics, no tracking. It lo
 | **Languages & packages** | npm, Yarn, pnpm, Bun, Deno, Electron, Playwright, Cypress, Puppeteer · pip, uv, Poetry, Conda, pre-commit · Go build & module cache · Cargo · Maven, Ivy, Coursier, sbt, SDKMAN · Dart/Flutter, NuGet, Bundler · ccache, sccache · Terraform, kubectl, gcloud · Hugging Face, PyTorch, Ollama, LM Studio |
 | **Claude** | Claude Code MCP/debug logs, old CLI versions, old sessions; Claude app caches, VM image, simulator builds |
 | **Repositories** | Build outputs and dependencies in your git repos: Gradle, Xcode, SwiftPM, Cargo `target/`, Flutter, Next/Nuxt/Turbo/Parcel/Angular caches, `node_modules/`, Python venvs and caches, .NET `bin/obj`, CMake, Zig, Haskell, Terraform, `Pods/` |
+| **App caches** | Browsers (Chrome, Edge, Brave, Arc, Vivaldi, Opera, Firefox) and every Chromium/Electron app: Slack, Teams, Figma, Notion, Discord, Postman, Bruno, Docker Desktop… Update downloads apps leave behind (`*.ShipIt`), Figma profiles of old versions, Adobe's media cache (Premiere Pro, After Effects), iPhone/iPad software updates (`.ipsw`) |
 | **Other** | Homebrew, crash heap dumps (`.hprof`), Trash, and **your own cache folders** (Settings → Sources) |
 | **Unused apps, Old files** | Apps you haven't opened for months with their data, data left by removed apps, big forgotten files (see below) |
 
@@ -60,6 +61,17 @@ Safety:
 - macOS asks once for access to Desktop, Documents and Downloads. To skip it, turn off Old files in Settings → Sources.
 
 **Crash heap dumps** (Other): when Android Studio, IntelliJ or Gradle runs out of memory, the JVM writes a `.hprof` of several GB into your home folder, the project or Gradle's daemon folder, and nothing removes it. They're in Smart Clean once they're older than "Treat as old after".
+
+## App caches: browsers, chat, design and other apps
+
+Apps built on Chromium or Electron (most chat, meeting, design and API tools) keep web, code and graphics caches that grow to hundreds of MB or several GB each. DevSpace recognises them by the folders Chromium itself makes, so it works for apps it has never heard of, and it only offers those folders:
+
+- **Deleted**: `Cache`, `Code Cache`, `GPUCache`, shader caches, `Service Worker/CacheStorage`, crash reports, and the app's `~/Library/Caches/<app id>`.
+- **Never touched**: cookies, Local Storage, IndexedDB, settings, history, passwords, downloads. You stay signed in and keep your data.
+- **The app must be closed**: an open app's caches are skipped; the confirm sheet has a Quit button for each one.
+- Apps' caches and update downloads (`~/Library/Caches/<app id>.ShipIt`, kept after an update is installed) are 🟢 and part of Smart Clean. A browser's web cache is 🟠 (sites load slower once) and part of Smart Clean only when you haven't used that browser for *N* days.
+- Adobe's media cache (Premiere Pro, After Effects, Media Encoder) grows without limit; it's 🟠, and in Smart Clean when nothing wrote to it for *N* days. iPhone/iPad software updates Finder downloaded (`~/Library/iTunes/… Software Updates`) are 🟠 too.
+- Not looked at: sandboxed apps (new Teams, Outlook, Safari, WhatsApp keep their caches in containers macOS protects), and folders macOS doesn't let DevSpace read (Chrome protects its profile; its web cache in `~/Library/Caches` is still offered). Editors, IDEs and Claude are under their own sources.
 
 ## Memory: Running tools
 
@@ -87,7 +99,7 @@ Safety:
 
 Every item has one of three levels, shown as colour and shape (✓ ◷ ⚠):
 
-- 🟢 **No side effects**: logs, leftovers of old tool versions and uninstalled apps, caches nothing uses anymore.
+- 🟢 **No side effects**: logs, leftovers of old tool versions and uninstalled apps, caches nothing uses anymore, caches apps make again by themselves.
 - 🟠 **One-time slowdown**: recreated automatically, but the next build, sync or launch is slower once.
 - 🔴 **Removes data**: simulator/emulator contents, archives (dSYMs), Docker volumes, settings of uninstalled apps, old Claude sessions. Never in Smart Clean, and you have to confirm with an extra checkbox.
 

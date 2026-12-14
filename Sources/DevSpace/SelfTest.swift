@@ -193,6 +193,83 @@ enum SelfTest {
         try? FileManager.default.removeItem(at: fake)
         try? FileManager.default.removeItem(at: repoFolder)
 
+        print("App caches")
+        let cacheHome = root.appendingPathComponent("apphome")
+        func put(_ rel: String) {
+            let url = cacheHome.appendingPathComponent(rel)
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            FileManager.default.createFile(atPath: url.path, contents: Data(count: 4096))
+        }
+        func fakeApp(_ name: String, _ id: String, bundleName: String? = nil) -> AppsScanner.App {
+            let url = cacheHome.appendingPathComponent("Apps/\(name).app")
+            try? FileManager.default.createDirectory(at: url.appendingPathComponent("Contents"), withIntermediateDirectories: true)
+            (["CFBundleIdentifier": id, "CFBundleName": bundleName ?? name] as NSDictionary).write(to: url.appendingPathComponent("Contents/Info.plist"), atomically: true)
+            return AppsScanner.app(url, userInstalled: true)
+        }
+        let support = "Library/Application Support/"
+        for rel in ["Slack/Cache/Cache_Data/a", "Slack/Code Cache/js/a", "Slack/GPUCache/a", "Slack/Local Storage/leveldb/a", "Slack/IndexedDB/x/a",
+                    "Slack/Cookies", "Slack/Service Worker/CacheStorage/a", "Slack/Service Worker/Database/a",
+                    "Slack/Partitions/workspace/Code Cache/a", "Slack/Partitions/workspace/Local Storage/a",
+                    "Figma/DesktopProfile/v43/Preferences", "Figma/DesktopProfile/v44/Code Cache/a", "Figma/DesktopProfile/v44/Cache/Cache_Data/a",
+                    "Figma/DesktopProfile/v44/Local Storage/a", "Docker Desktop/GPUCache/a", "Bear/Cache/a",
+                    "Unknown/Code Cache/a", "Code/Code Cache/a", "Notion/GPUCache/a", "Notion/Cache/notes.db",
+                    "Google/Chrome/Default/GPUCache/a", "Adobe/Common/Media Cache Files/clip.cfa"].map({ support + $0 })
+            + ["Library/Caches/com.tinyspeck.slackmacgap/a", "Library/Caches/com.tinyspeck.slackmacgap.ShipIt/update.x/a",
+               "Library/Caches/Google/Chrome/Default/Cache/Cache_Data/a", "Library/iTunes/iPhone Software Updates/iPhone_26.2_Restore.ipsw"] {
+            put(rel)
+        }
+        var cacheOptions = AppCacheScanner.Options(home: cacheHome, now: later, staleDays: 14, askLaunchServices: false)
+        cacheOptions.apps = [fakeApp("Slack", "com.tinyspeck.slackmacgap"), fakeApp("Figma", "com.figma.Desktop"),
+                             fakeApp("Docker", "com.docker.docker"), fakeApp("Notion", "notion.id"),
+                             fakeApp("Visual Studio Code", "com.microsoft.VSCode", bundleName: "Code"),
+                             fakeApp("Google Chrome", "com.google.Chrome", bundleName: "Chrome")]
+        // Bear is installed too, but a folder called Cache doesn't make it a Chromium app.
+        cacheOptions.apps.append(fakeApp("Bear", "net.shinyfrog.bear"))
+        let caches = AppCacheScanner.scan(cacheOptions)
+        func cacheItem(_ id: String) -> CleanItem? { caches.first { $0.id == id } }
+        func relative(_ item: CleanItem?) -> Set<String> {
+            Set((item?.action.paths ?? []).map { String($0.path.dropFirst(cacheHome.path.count + 1)) })
+        }
+        let slack = cacheItem("appcache-electron-com.tinyspeck.slackmacgap")
+        check(relative(slack) == Set(["Slack/Cache", "Slack/Code Cache", "Slack/GPUCache", "Slack/Service Worker/CacheStorage",
+                                      "Slack/Partitions/workspace/Code Cache"].map { support + $0 } + ["Library/Caches/com.tinyspeck.slackmacgap"]),
+              "takes only Chromium's cache folders, never storage, cookies or settings \(relative(slack).sorted())")
+        check(slack?.impact == .safe && slack?.isSmart == true && slack?.blockers.contains { $0.title == "Slack" } == true,
+              "app caches are Smart Clean, only while the app is closed")
+        let figma = cacheItem("appcache-electron-com.figma.Desktop")
+        check(relative(figma) == [support + "Figma/DesktopProfile/v44/Cache", support + "Figma/DesktopProfile/v44/Code Cache"]
+              && relative(cacheItem("appcache-oldprofiles-com.figma.Desktop")) == [support + "Figma/DesktopProfile/v43"],
+              "keeps the profile in use, offers profiles of old versions")
+        check(cacheItem("appcache-electron-com.docker.docker") != nil, "knows “Docker Desktop” is Docker's folder")
+        check(relative(cacheItem("appcache-electron-notion.id")) == [support + "Notion/GPUCache"], "leaves a folder called Cache alone unless it's Chromium's")
+        check(!caches.contains { $0.id.contains("bear") || $0.id.contains("VSCode") || $0.detail?.contains("Unknown") == true },
+              "skips apps it can't name and apps listed in their own source")
+        let shipIt = cacheItem("appcache-shipit-com.tinyspeck.slackmacgap")
+        check(shipIt?.group == "Slack" && shipIt?.isSmart == true && shipIt?.blockers == [Blocker.appUpdate("com.tinyspeck.slackmacgap", "Slack")],
+              "offers update downloads that were installed")
+        var waiting = cacheOptions
+        waiting.running = ["/Applications/Slack.app/Contents/Frameworks/Squirrel.framework/Resources/ShipIt com.tinyspeck.slackmacgap.ShipIt /x/ShipItState.plist"]
+        let pending = AppCacheScanner.scan(waiting).first { $0.id == "appcache-shipit-com.tinyspeck.slackmacgap" }
+        check(pending?.isLocked == true && pending?.countsInTotal == false
+              && ProcessSnapshot(entries: [.init(cpu: 0, command: waiting.running[0], executable: "ShipIt")], bundleIDs: [])
+                .isActive(Blocker.appUpdate("com.tinyspeck.slackmacgap", "Slack"))
+              && !ProcessSnapshot(entries: [.init(cpu: 0, command: waiting.running[0], executable: "ShipIt")], bundleIDs: [])
+                .isActive(Blocker.appUpdate("com.figma.Desktop", "Figma")),
+              "never deletes an update that's waiting to be installed, and waits only for that app's updater")
+        var chrome = cacheItem("appcache-browser-com.google.Chrome")
+        check(chrome?.impact == .rebuild && chrome?.recommended == true
+              && relative(chrome).contains("Library/Caches/Google/Chrome") && relative(chrome).contains(support + "Google/Chrome/Default/GPUCache"),
+              "a browser's web cache is in Smart Clean only when the browser wasn't used for a while")
+        cacheOptions.runningBundleIDs = ["com.google.Chrome"]
+        chrome = AppCacheScanner.scan(cacheOptions).first { $0.id == "appcache-browser-com.google.Chrome" }
+        check(chrome?.recommended == false && chrome?.detail?.hasPrefix("Open now") == true, "never recommends the cache of an open browser")
+        check(cacheItem("appcache-adobe-media")?.action.paths.map(\.lastPathComponent) == ["clip.cfa"]
+              && cacheItem("appcache-ipsw-\(cacheHome.path)/Library/iTunes/iPhone Software Updates/iPhone_26.2_Restore.ipsw") != nil,
+              "finds Adobe's media cache and iPhone updates")
+        check(caches.allSatisfy { $0.action.paths.allSatisfy(Cleaner.isSafeToDelete) && $0.category == Category.appCaches && !$0.movesToTrash },
+              "every app cache passes the deletion guard")
+        try? FileManager.default.removeItem(at: root)
+
         print("Processes")
         check(ProcessControl.refusal(ProcessIdentity(pid: 1, start: 0)) != nil, "refuses to stop launchd")
         if let me = ProcessControl.bsdInfo(getpid()) {

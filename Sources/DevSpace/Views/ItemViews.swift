@@ -406,7 +406,7 @@ struct OverviewView: View {
                     .controlSize(.large)
                     .disabled(recommended.isEmpty || store.progress != nil)
             }
-            Text("Frees space without slowing your next build: logs, leftovers of old tool versions and uninstalled apps, unused simulator runtimes and system images, and build caches of projects you haven't opened in \(settings.staleDays)+ days. Running simulators and emulators, active projects and anything you excluded are never included.")
+            Text("Frees space without slowing your next build: logs, caches apps make again by themselves, leftovers of old tool versions and uninstalled apps, unused simulator runtimes and system images, and build caches of projects you haven't opened in \(settings.staleDays)+ days. Running simulators and emulators, active projects and anything you excluded are never included.")
                 .font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if store.scanning && !store.allSized {

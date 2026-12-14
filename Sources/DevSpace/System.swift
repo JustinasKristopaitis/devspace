@@ -265,6 +265,8 @@ struct ProcessSnapshot {
             if blocker == .xcodeBuild { return xcodeBuilding }
             if blocker == .gradleBuild { return gradleBuilding }
             return false
+        case .process(let marker):
+            return entries.contains { $0.command.contains(marker) }
         }
     }
 }
@@ -292,7 +294,7 @@ enum Running {
             } else {
                 Shell.run("/usr/bin/pkill", ["-f", "qemu-system"])
             }
-        case .activity:
+        case .activity, .process:
             break
         }
     }

@@ -43,7 +43,9 @@ enum Impact: Int, CaseIterable, Comparable, Hashable, Codable {
 }
 
 enum Category: String, CaseIterable, Identifiable, Hashable, Codable {
-    case xcode, simulators, android, emulators, editors, docker, toolchains, claude, repos, other, apps, files
+    case xcode, simulators, android, emulators, editors, docker, toolchains, claude
+    case appCaches = "appcaches"
+    case repos, other, apps, files
 
     /// The user's own apps and files, not developer caches: never in Smart Clean, and they go to the Trash.
     var isPersonal: Bool { self == .apps || self == .files }
@@ -60,6 +62,7 @@ enum Category: String, CaseIterable, Identifiable, Hashable, Codable {
         case .docker: "Docker"
         case .toolchains: "Languages & packages"
         case .claude: "Claude"
+        case .appCaches: "App caches"
         case .repos: "Repositories"
         case .other: "Other"
         case .apps: "Unused apps"
@@ -77,6 +80,7 @@ enum Category: String, CaseIterable, Identifiable, Hashable, Codable {
         case .docker: "Images, build cache, containers, volumes"
         case .toolchains: "npm, pnpm, Yarn, Bun, pip, uv, Go, Cargo, Maven, NuGet, AI models…"
         case .claude: "Claude Code logs, versions, sessions; Claude app caches"
+        case .appCaches: "Browsers, Slack, Teams, Figma, Postman…, app updates, Adobe media cache, iPhone updates"
         case .repos: "build/, node_modules/, target/, .venv/… in your git repos"
         case .other: "Homebrew, crash heap dumps, Trash, your own folders"
         case .apps: "Apps you haven't used for a long time, with their data, and data left by apps you removed"
@@ -94,6 +98,7 @@ enum Category: String, CaseIterable, Identifiable, Hashable, Codable {
         case .docker: "cube.transparent"
         case .toolchains: "square.stack.3d.up"
         case .claude: "sparkles"
+        case .appCaches: "macwindow.on.rectangle"
         case .repos: "folder"
         case .other: "wrench.and.screwdriver"
         case .apps: "app.dashed"
@@ -111,6 +116,8 @@ struct Blocker: Hashable, Identifiable {
         case activity
         /// Android emulator (qemu); can be closed from the sheet.
         case emulator
+        /// A process whose command line contains this text, e.g. an app's updater. Waited for, never stopped.
+        case process(String)
     }
 
     let id: String
@@ -118,8 +125,10 @@ struct Blocker: Hashable, Identifiable {
     let kind: Kind
 
     var canQuit: Bool {
-        if case .activity = kind { return false }
-        return true
+        switch kind {
+        case .activity, .process: false
+        case .app, .emulator: true
+        }
     }
 
     static func app(_ id: String, _ title: String, _ bundleIDs: [String]) -> Blocker {
@@ -133,6 +142,11 @@ struct Blocker: Hashable, Identifiable {
     static let emulator = Blocker(id: "emulator", title: "Android Emulator", kind: .emulator)
     static let xcodeBuild = Blocker(id: "xcode-build", title: "An Xcode build", kind: .activity)
     static let gradleBuild = Blocker(id: "gradle-build", title: "A Gradle build", kind: .activity)
+
+    /// Squirrel's ShipIt (the updater of most Electron apps) installing this app's update from its download folder.
+    static func appUpdate(_ bundleID: String, _ name: String) -> Blocker {
+        Blocker(id: "app-update-\(bundleID)", title: "The \(name) update", kind: .process("\(bundleID).ShipIt"))
+    }
 }
 
 enum CleanAction: Hashable {
