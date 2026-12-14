@@ -197,6 +197,8 @@ Crash heap dumps in Other"
 
 It builds, signs, notarizes, staples, signs the update, writes the appcast, tags, pushes and creates the GitHub release with `DevSpace.dmg` (first install) and `DevSpace.zip` (updates). Versions must go up.
 
+Sparkle is the only third-party dependency. Dependabot opens a pull request when it has a new version or a security fix: merge it, then make a release so installed apps get it.
+
 ## License
 
 [MIT](LICENSE) © 2026 Justinas Kristopaitis. Updates use [Sparkle](https://sparkle-project.org) ([MIT](https://github.com/sparkle-project/Sparkle/blob/2.x/LICENSE)).

@@ -189,7 +189,8 @@ enum RepoScanner {
     private static func git(_ repo: URL, _ args: [String], input: String? = nil) -> String {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-        process.arguments = ["-C", repo.path] + args
+        // core.fsmonitor in a repository's own .git/config is a command git would run for us: never let it.
+        process.arguments = ["-c", "core.fsmonitor=false", "-C", repo.path] + args
         let inPipe = Pipe(), outPipe = Pipe()
         process.standardInput = input == nil ? FileHandle.nullDevice : inPipe
         process.standardOutput = outPipe

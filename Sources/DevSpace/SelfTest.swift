@@ -61,8 +61,12 @@ enum SelfTest {
         make("lib/package.json"); make("lib/node_modules/pkg/index.js")
         Shell.run("/usr/bin/git", ["-C", repo.path, "init", "-q"])
         Shell.run("/usr/bin/git", ["-C", repo.path, "add", "-f", "app/build/keep-me.txt"])
+        // A repository whose .git/config would make git run a command.
+        let planted = root.appendingPathComponent("fsmonitor-ran")
+        Shell.run("/usr/bin/git", ["-C", repo.path, "config", "core.fsmonitor", "touch '\(planted.path)'"])
         let artifacts = RepoScanner.findArtifacts(in: repo)
         let safe = Set(RepoScanner.safeToDelete(artifacts, repo: repo).map { $0.url.lastPathComponent + "@" + $0.url.deletingLastPathComponent().lastPathComponent })
+        check(!FileManager.default.fileExists(atPath: planted.path), "never runs commands from a repository's git config")
         check(artifacts.count == 3, "finds build, app/build and node_modules (\(artifacts.count))")
         check(safe == ["build@repo"], "offers only ignored folders without tracked files \(safe.sorted())")
         check(!Cleaner.isSafeToDelete(repo), "refuses to delete a repository itself")

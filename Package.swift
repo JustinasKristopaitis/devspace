@@ -5,8 +5,8 @@ let package = Package(
     name: "DevSpace",
     platforms: [.macOS(.v14)],
     dependencies: [
-        // In-app updates from GitHub Releases.
-        .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.6.0"),
+        // In-app updates from GitHub Releases. 2.10.1 or newer: older versions have known security fixes missing.
+        .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.10.1"),
     ],
     targets: [
         .executableTarget(

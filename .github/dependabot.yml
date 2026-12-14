@@ -1,0 +1,7 @@
+# Pull requests when Sparkle (the only dependency) has a new version.
+version: 2
+updates:
+  - package-ecosystem: "swift"
+    directory: "/"
+    schedule:
+      interval: "weekly"
