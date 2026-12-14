@@ -268,6 +268,88 @@ enum SelfTest {
               "finds Adobe's media cache and iPhone updates")
         check(caches.allSatisfy { $0.action.paths.allSatisfy(Cleaner.isSafeToDelete) && $0.category == Category.appCaches && !$0.movesToTrash },
               "every app cache passes the deletion guard")
+
+        print("Runtime versions")
+        let rtHome = root.appendingPathComponent("rthome")
+        func place(_ rel: String, _ text: String = "x", modified: Date? = nil) {
+            let url = rtHome.appendingPathComponent(rel)
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            FileManager.default.createFile(atPath: url.path, contents: Data(text.utf8))
+            if let modified { try? FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: url.path) }
+        }
+        for rel in [".nvm/versions/node/v16.0.0/bin/node", ".nvm/versions/node/v18.20.4/bin/node", ".nvm/versions/node/v20.15.0/bin/node",
+                    ".nvm/versions/node/v22.1.0/bin/node", ".local/share/mise/installs/node/20.0.0/bin/node",
+                    ".rbenv/versions/3.4.4/bin/ruby", ".rbenv/versions/3.4.5/bin/ruby", ".rbenv/versions/4.0.10/bin/ruby",
+                    ".pyenv/versions/3.8.10/bin/python", ".pyenv/versions/3.9.1/bin/python", ".pyenv/versions/3.10.4/envs/proj/bin/python",
+                    ".pyenv/versions/3.11.9/bin/python", ".pyenv/versions/3.12.1/bin/python",
+                    ".sdkman/candidates/java/11.0.2-tem/bin/java", ".sdkman/candidates/java/17.0.9-tem/bin/java",
+                    ".sdkman/candidates/java/21.0.2-tem/bin/java", ".sdkman/candidates/gradle/8.5/bin/gradle",
+                    "sdk/go1.21.0/bin/go", "sdk/go1.22.1/bin/go", "sdk/gotools/x",
+                    ".rustup/toolchains/stable-aarch64-apple-darwin/bin/rustc", ".rustup/toolchains/nightly-2024-01-01-aarch64-apple-darwin/bin/rustc",
+                    ".gradle/jdks/OpenJDK21U-jdk_aarch64_mac_hotspot_21.0.7_6.tar.gz", ".gradle/jdks/eclipse_adoptium-21-aarch64-os_x.2/bin/java",
+                    "Library/Java/JavaVirtualMachines/corretto-17.0.9/Contents/Home/bin/java"] {
+            place(rel)
+        }
+        place(".rbenv/versions/3.3.0/installed", modified: later)
+        place(".rbenv/version", "system\n")
+        place(".nvm/alias/default", "18")
+        place(".rustup/settings.toml", "version = \"12\"\ndefault_toolchain = \"stable-aarch64-apple-darwin\"\n")
+        try? FileManager.default.createSymbolicLink(atPath: rtHome.appendingPathComponent(".sdkman/candidates/java/current").path, withDestinationPath: "21.0.2-tem")
+        try? FileManager.default.createSymbolicLink(atPath: rtHome.appendingPathComponent(".local/share/mise/installs/node/latest").path, withDestinationPath: "20.0.0")
+        place(".local/pipx/venvs/black/pyvenv.cfg", "home = \(rtHome.path)/.pyenv/versions/3.9.1/bin\n")
+        place("repos/web/.nvmrc", "v20 # LTS\n")
+        place("repos/web/.sdkmanrc", "java=17.0.9-tem\n")
+        place("repos/web/.venv/pyvenv.cfg", "home = \(rtHome.path)/.pyenv/versions/3.11.9/bin\nversion = 3.11.9\n")
+        place("repos/web/.idea/misc.xml", #"<component name="ProjectRootManager" project-jdk-name="corretto-17.0.9" project-jdk-type="JavaSDK" />"#)
+        place("repos/web/node_modules/x/.ruby-version", "3.4.5")
+        place("repos/old/backend/.ruby-version", "ruby-3.4.4\n")
+        place("repos/odd/.python-version", "miniconda3-latest\n")
+        let web = Repo(url: rtHome.appendingPathComponent("repos/web"), lastActivity: later)
+        let old = Repo(url: rtHome.appendingPathComponent("repos/old"), lastActivity: Date())
+        var rtOptions = RuntimeScanner.Options(home: rtHome, now: later)
+        rtOptions.repos = [web, old]
+        rtOptions.gradleHome = rtHome.appendingPathComponent(".gradle")
+        rtOptions.running = ["\(rtHome.path)/.nvm/versions/node/v16.0.0/bin/node server.js"]
+        var runtimes = RuntimeScanner.scan(rtOptions)
+        func rt(_ rel: String) -> CleanItem? { runtimes.first { $0.id == "runtime-" + rtHome.appendingPathComponent(rel).path } }
+        func offered(_ rel: String) -> Bool { rt(rel)?.recommended == true && rt(rel)?.lockedReason == nil }
+        check(offered(".rbenv/versions/3.4.5") && offered(".pyenv/versions/3.8.10") && offered(".sdkman/candidates/java/11.0.2-tem")
+              && offered("sdk/go1.21.0") && offered(".rustup/toolchains/nightly-2024-01-01-aarch64-apple-darwin")
+              && rt(".rbenv/versions/3.4.5")?.note.contains("rbenv install 3.4.5") == true,
+              "offers versions no repo pins, with the command that brings them back")
+        check(rt(".nvm/versions/node/v18.20.4")?.lockedReason != nil && rt(".sdkman/candidates/java/21.0.2-tem")?.lockedReason != nil
+              && rt(".rustup/toolchains/stable-aarch64-apple-darwin")?.lockedReason != nil,
+              "never offers the default version (nvm alias, SDKMAN! current, rustup default)")
+        check(rt(".nvm/versions/node/v20.15.0")?.recommended == false && rt(".local/share/mise/installs/node/20.0.0")?.recommended == false
+              && rt(".sdkman/candidates/java/17.0.9-tem")?.recommended == false && rt(".nvm/versions/node/v20.15.0")?.impact == .rebuild,
+              "keeps what an active repo pins (.nvmrc \"v20\" → newest 20.x of each manager, .sdkmanrc)")
+        check(rt(".pyenv/versions/3.11.9")?.recommended == false && rt(".pyenv/versions/3.11.9")?.note.contains("web") == true
+              && rt(".pyenv/versions/3.9.1")?.recommended == false && rt(".pyenv/versions/3.9.1")?.note.contains("black (pipx)") == true,
+              "keeps the Python a repo's .venv or a pipx tool runs on")
+        check(rt(".rbenv/versions/3.4.4")?.recommended == true && rt(".rbenv/versions/3.4.4")?.impact == .rebuild
+              && rt(".rbenv/versions/3.4.4")?.note.contains("old") == true,
+              "a version only stale repos pin (in a subfolder) is in Smart Clean, marked as a rebuild")
+        check(rt(".pyenv/versions/3.10.4")?.impact == .data && rt(".pyenv/versions/3.10.4")?.recommended == false
+              && rt(".nvm/versions/node/v16.0.0")?.lockedReason != nil && rt(".rbenv/versions/3.3.0")?.recommended == false
+              && rt(".nvm/versions/node/v22.1.0")?.recommended == false && rt(".rbenv/versions/4.0.10")?.recommended == false,
+              "keeps a version with virtualenvs, one in use, one just installed and the newest one")
+        check(rt(".local/share/mise/installs/node/latest") == nil && rt("sdk/gotools") == nil && rt(".sdkman/candidates/java/current") == nil,
+              "skips links to versions and folders that aren't versions")
+        let gradleJDK = runtimes.first { $0.id == "runtime-gradle-jdk-archives" }
+        check(gradleJDK?.impact == .safe && gradleJDK?.recommended == true && gradleJDK?.action.paths.map(\.lastPathComponent) == ["OpenJDK21U-jdk_aarch64_mac_hotspot_21.0.7_6.tar.gz"]
+              && rt(".gradle/jdks/eclipse_adoptium-21-aarch64-os_x.2")?.title == "JDK 21 · Eclipse Adoptium"
+              && rt("Library/Java/JavaVirtualMachines/corretto-17.0.9")?.note.contains("web") == true,
+              "offers Gradle's leftover JDK downloads; keeps its JDKs and the IDE's out of Smart Clean")
+        rtOptions.repos.append(Repo(url: rtHome.appendingPathComponent("repos/odd"), lastActivity: later))
+        runtimes = RuntimeScanner.scan(rtOptions)
+        check(rt(".pyenv/versions/3.8.10")?.recommended == false && offered(".rbenv/versions/3.4.5"),
+              "a pin DevSpace can't read (miniconda3-latest) keeps every Python out of Smart Clean, and only Python")
+        let pins = RuntimeScanner.pins(in: rtHome, names: []) + RuntimeScanner.miseTools("[env]\nnode = \"1\"\n[tools]\nnode = \"20\"\npython = [\"3.12\", \"3.11\"]\njava = { version = \"temurin-21\" }\n")
+        let lts = RuntimeScanner.resolve("lts/iron", RuntimeScanner.installs(rtOptions).filter { $0.manager == "nvm" })
+        check(pins.map { "\($0.runtime) \($0.pin)" } == ["node 20", "python 3.12", "python 3.11", "java temurin-21"] && lts?.first?.version == "20.15.0",
+              "reads mise.toml and resolves nvm's lts/iron")
+        check(runtimes.allSatisfy { $0.action.paths.allSatisfy(Cleaner.isSafeToDelete) && $0.category == Category.runtimes && !$0.movesToTrash },
+              "every runtime version passes the deletion guard")
         try? FileManager.default.removeItem(at: root)
 
         print("Processes")

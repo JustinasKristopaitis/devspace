@@ -20,6 +20,7 @@ enum ScanEngine {
         case .editors: EditorScanner.scan
         case .docker: DockerScanner.scan
         case .toolchains: ToolchainScanner.scan
+        case .runtimes: RuntimeScanner.scan
         case .claude: ClaudeScanner.scan
         case .appCaches: AppCacheScanner.scan
         case .repos: RepoScanner.scan
@@ -30,8 +31,8 @@ enum ScanEngine {
     }
 
     static func context(_ options: Options) -> ScanContext {
-        // Repos are needed for the Repositories list and to know which Gradle/Kotlin versions are in use.
-        let needsRepos = options.categories.contains(.repos) || options.categories.contains(.android)
+        // Repos are needed for the Repositories list and to know which Gradle/Kotlin/Node/Ruby… versions are in use.
+        let needsRepos = !options.categories.isDisjoint(with: [.repos, .android, .runtimes])
         let repos = needsRepos ? RepoScanner.findRepos(roots: options.repoRoots) : []
         var ctx = ScanContext(home: FileManager.default.homeDirectoryForCurrentUser, staleDays: options.staleDays, repos: repos)
         ctx.processes = ProcessSnapshot.take()

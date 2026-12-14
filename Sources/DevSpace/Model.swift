@@ -43,7 +43,7 @@ enum Impact: Int, CaseIterable, Comparable, Hashable, Codable {
 }
 
 enum Category: String, CaseIterable, Identifiable, Hashable, Codable {
-    case xcode, simulators, android, emulators, editors, docker, toolchains, claude
+    case xcode, simulators, android, emulators, editors, docker, toolchains, runtimes, claude
     case appCaches = "appcaches"
     case repos, other, apps, files
 
@@ -61,6 +61,7 @@ enum Category: String, CaseIterable, Identifiable, Hashable, Codable {
         case .editors: "Editors & IDEs"
         case .docker: "Docker"
         case .toolchains: "Languages & packages"
+        case .runtimes: "Runtime versions"
         case .claude: "Claude"
         case .appCaches: "App caches"
         case .repos: "Repositories"
@@ -79,6 +80,7 @@ enum Category: String, CaseIterable, Identifiable, Hashable, Codable {
         case .editors: "VS Code, Cursor, Windsurf, Zed, IntelliJ and other JetBrains IDEs"
         case .docker: "Images, build cache, containers, volumes"
         case .toolchains: "npm, pnpm, Yarn, Bun, pip, uv, Go, Cargo, Maven, NuGet, AI models…"
+        case .runtimes: "Node, Python, Ruby, Java, Go, Rust versions: nvm, pyenv, rbenv, SDKMAN!, mise…"
         case .claude: "Claude Code logs, versions, sessions; Claude app caches"
         case .appCaches: "Browsers, Slack, Teams, Figma, Postman…, app updates, Adobe media cache, iPhone updates"
         case .repos: "build/, node_modules/, target/, .venv/… in your git repos"
@@ -97,6 +99,7 @@ enum Category: String, CaseIterable, Identifiable, Hashable, Codable {
         case .editors: "chevron.left.forwardslash.chevron.right"
         case .docker: "cube.transparent"
         case .toolchains: "square.stack.3d.up"
+        case .runtimes: "terminal"
         case .claude: "sparkles"
         case .appCaches: "macwindow.on.rectangle"
         case .repos: "folder"

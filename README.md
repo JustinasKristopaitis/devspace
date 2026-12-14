@@ -6,7 +6,7 @@ A small Mac app that shows what fills your disk and frees space safely: develope
 
 The usual problem: the disk fills up mid-build, you delete all of DerivedData and `~/.gradle`, and the next builds take forever. DevSpace marks every item with what deleting it will cost you, and **Smart Clean** only picks what you won't notice.
 
-It works for iOS, Android and KMP developers, and also for people on VS Code, Cursor, IntelliJ, Docker, Node, Python, Go, Rust, JVM and more. Not a developer? **App caches** cleans what your browser, Slack, Teams, Figma, Notion and other apps keep (you stay signed in), and **Unused apps** and **Old files** find forgotten installers, videos and apps. Everything you don't use can be turned off in Settings → Sources.
+It works for iOS, Android and KMP developers, and also for people on VS Code, Cursor, IntelliJ, Docker, Node, Python, Go, Rust, JVM and more: **Runtime versions** finds the Node, Python, Ruby and Java versions that nvm, pyenv, rbenv, SDKMAN! or mise keep and none of your projects pins. Not a developer? **App caches** cleans what your browser, Slack, Teams, Figma, Notion and other apps keep (you stay signed in), and **Unused apps** and **Old files** find forgotten installers, videos and apps. Everything you don't use can be turned off in Settings → Sources.
 
 ## Install
 
@@ -34,9 +34,10 @@ DevSpace runs entirely on your Mac: no account, no analytics, no tracking. It lo
 | **Android Emulators** | Quick Boot snapshots, wipe data, delete AVD |
 | **Editors & IDEs** | VS Code, Cursor, Windsurf, VSCodium: caches, old versions, workspace data of deleted folders, replaced extensions. All JetBrains IDEs (IntelliJ, PyCharm, WebStorm, GoLand, Rider, CLion, …): old versions, logs, caches; Toolbox downloads and rollback copies. Zed, Sublime. **Data left behind by editors you uninstalled** |
 | **Docker** | Build cache, unused and dangling images, stopped containers, unused volumes (via `docker … prune`); Docker Desktop / OrbStack |
-| **Languages & packages** | npm, Yarn, pnpm, Bun, Deno, Electron, Playwright, Cypress, Puppeteer · pip, uv, Poetry, Conda, pre-commit · Go build & module cache · Cargo · Maven, Ivy, Coursier, sbt, SDKMAN · Dart/Flutter, NuGet, Bundler · ccache, sccache · Terraform, kubectl, gcloud · Hugging Face, PyTorch, Ollama, LM Studio |
+| **Languages & packages** | npm (incl. `npx` packages), Yarn, pnpm, Corepack, Bun, Deno, Electron, Playwright, Cypress, Puppeteer · pip, uv, Poetry, Conda, pre-commit · Go build & module cache · Cargo, rustup downloads · Maven, Ivy, Coursier, sbt, SDKMAN · Dart/Flutter, NuGet, Bundler · ccache, sccache · Terraform, kubectl, Helm, Pulumi, minikube, gcloud · Hugging Face, PyTorch, Ollama, LM Studio |
+| **Runtime versions** | Node, Python, Ruby, Java, Go, Rust, Terraform versions from nvm, fnm, Volta, pyenv, uv, rbenv, rvm, chruby, SDKMAN!, goenv, rustup, tfenv, mise, asdf; JDKs Gradle and IntelliJ / Android Studio downloaded. Versions your repos pin and your default version are kept (see below) |
 | **Claude** | Claude Code MCP/debug logs, old CLI versions, old sessions; Claude app caches, VM image, simulator builds |
-| **Repositories** | Build outputs and dependencies in your git repos: Gradle, Xcode, SwiftPM, Cargo `target/`, Flutter, Next/Nuxt/Turbo/Parcel/Angular caches, `node_modules/`, Python venvs and caches, .NET `bin/obj`, CMake, Zig, Haskell, Terraform, `Pods/` |
+| **Repositories** | Build outputs and dependencies in your git repos: Gradle, Xcode, SwiftPM, Cargo `target/`, Flutter, Next/Nuxt/Turbo/Nx/Parcel/Angular caches, `node_modules/`, Python venvs and caches, .NET `bin/obj`, CMake, Zig, Haskell, Terraform and Terragrunt, Serverless and AWS SAM builds, `Pods/` |
 | **App caches** | Browsers (Chrome, Edge, Brave, Arc, Vivaldi, Opera, Firefox) and every Chromium/Electron app: Slack, Teams, Figma, Notion, Discord, Postman, Bruno, Docker Desktop… Update downloads apps leave behind (`*.ShipIt`), Figma profiles of old versions, Adobe's media cache (Premiere Pro, After Effects), iPhone/iPad software updates (`.ipsw`) |
 | **Other** | Homebrew, crash heap dumps (`.hprof`), Trash, and **your own cache folders** (Settings → Sources) |
 | **Unused apps, Old files** | Apps you haven't opened for months with their data, data left by removed apps, big forgotten files (see below) |
@@ -73,6 +74,15 @@ Apps built on Chromium or Electron (most chat, meeting, design and API tools) ke
 - Adobe's media cache (Premiere Pro, After Effects, Media Encoder) grows without limit; it's 🟠, and in Smart Clean when nothing wrote to it for *N* days. iPhone/iPad software updates Finder downloaded (`~/Library/iTunes/… Software Updates`) are 🟠 too.
 - Not looked at: sandboxed apps (new Teams, Outlook, Safari, WhatsApp keep their caches in containers macOS protects), and folders macOS doesn't let DevSpace read (Chrome protects its profile; its web cache in `~/Library/Caches` is still offered). Editors, IDEs and Claude are under their own sources.
 
+## Runtime versions: Node, Python, Ruby, Java…
+
+Version managers keep every version you ever installed side by side, each 100 MB to 1 GB with its global packages, and never remove one by themselves. DevSpace reads which versions your repos pin and offers the rest:
+
+- **Pins it reads** in every repo and its subfolders (so `iosApp/.ruby-version` in a KMP repo or `backend/.nvmrc` in a monorepo count): `.nvmrc`, `.node-version`, `.python-version`, `.ruby-version`, `.java-version`, `.go-version`, `.terraform-version`, `rust-toolchain(.toml)`, `.tool-versions`, `mise.toml`, `.sdkmanrc`, `"volta"` in `package.json`. A pin like `20` or `lts/iron` means the newest 20.x installed, the way nvm reads it.
+- **Never offered**: your default version (nvm's `default` alias, `~/.rbenv/version`, SDKMAN!'s `current`, the rustup default…) and a version something is running from. A Python that a repo's `.venv` or a pipx / `uv tool` tool runs on counts as used, and a pyenv version with virtualenvs inside is 🔴.
+- **Smart Clean** takes 🟠 versions no repo pins (or only repos untouched for *N* days), except the newest version of each language and versions installed in the last *N* days. Each item shows the command that installs it again (`rbenv install 3.4.5`). If a repo pins something DevSpace can't read (`miniconda3-latest`, a jenv JDK name), it suggests nothing for that language.
+- Gradle keeps the archive of every JDK it downloads for `jvmToolchain(…)` after unpacking it: 🟢. The JDKs themselves (`~/.gradle/jdks`, `~/Library/Java/JavaVirtualMachines`) are listed, never in Smart Clean.
+
 ## Memory: Running tools
 
 Besides disk space, DevSpace shows which developer tools are in memory right now and which of them are idle. It is not a "RAM cleaner": macOS uses free memory as cache on purpose, so DevSpace never purges anything. It only lists real processes and what stopping each one costs.
@@ -101,9 +111,9 @@ Every item has one of three levels, shown as colour and shape (✓ ◷ ⚠):
 
 - 🟢 **No side effects**: logs, leftovers of old tool versions and uninstalled apps, caches nothing uses anymore, caches apps make again by themselves.
 - 🟠 **One-time slowdown**: recreated automatically, but the next build, sync or launch is slower once.
-- 🔴 **Removes data**: simulator/emulator contents, archives (dSYMs), Docker volumes, settings of uninstalled apps, old Claude sessions. Never in Smart Clean, and you have to confirm with an extra checkbox.
+- 🔴 **Removes data**: simulator/emulator contents, archives (dSYMs), Docker volumes, settings of uninstalled apps, old Claude sessions, a Python version with virtualenvs. Never in Smart Clean, and you have to confirm with an extra checkbox.
 
-**Smart Clean** = all 🟢 items, plus 🟠 items for things you haven't used in *N* days (default 14): DerivedData of projects you haven't opened, build outputs of repos with no git activity, Gradle versions used only by old repos.
+**Smart Clean** = all 🟢 items, plus 🟠 items for things you haven't used in *N* days (default 14): DerivedData of projects you haven't opened, build outputs of repos with no git activity, Gradle and Node/Python/Ruby/Java versions used only by old repos or by none.
 
 Right-click any item → **Never Include in Smart Clean** to keep it out (Settings → Exclusions to undo).
 

@@ -36,6 +36,9 @@ enum ToolchainScanner {
         Entry(".local/share/pnpm/store", "pnpm store", "Node.js", redownload, .rebuild, false),
         Entry(".bun/install/cache", "Bun cache", "Node.js", redownload, .rebuild, false),
         Entry("Library/Caches/deno", "Deno cache", "Node.js", redownload, .rebuild, false),
+        Entry(".npm/_npx", "npx packages", "Node.js", "Packages you ran with npx: create-* tools, MCP servers… Downloaded again the next time you run one.", .rebuild, false),
+        Entry(".cache/node/corepack", "Corepack downloads", "Node.js", "pnpm and Yarn versions Corepack downloaded for projects. Downloaded again when a project needs one.", .rebuild, false),
+        Entry("Library/Caches/pnpm", "pnpm metadata cache", "Node.js", "Package metadata. Downloaded again on the next install.", .safe, true),
         Entry("Library/Caches/node-gyp", "node-gyp headers", "Node.js", "Node headers for native modules. Downloaded again on the next native build.", .rebuild, false),
         Entry("Library/Caches/typescript", "TypeScript type cache", "Node.js", "Automatic type downloads for the editor. Recreated in the background.", .safe, true),
         Entry("Library/Caches/electron", "Electron downloads", "Node.js", redownload, .rebuild, false),
@@ -59,6 +62,8 @@ enum ToolchainScanner {
         Entry(".cargo/registry/cache", "Cargo crate downloads", "Rust", redownload, .rebuild, false),
         Entry(".cargo/registry/src", "Cargo extracted sources", "Rust", "Unpacked again from the download cache when needed.", .rebuild, false),
         Entry(".cargo/git/checkouts", "Cargo git checkouts", "Rust", redownload, .rebuild, false),
+        Entry(".rustup/downloads", "rustup downloads", "Rust", "Toolchain downloads left after installing.", .safe, true, contentsOnly: true),
+        Entry(".rustup/tmp", "rustup temp files", "Rust", "Leftover temp files.", .safe, true, contentsOnly: true),
         // JVM
         Entry(".m2/repository", "Maven local repository", "JVM", "Artifacts are downloaded again by Maven, or Gradle builds that use mavenLocal().", .rebuild, false),
         Entry(".ivy2/cache", "Ivy cache", "JVM", redownload, .rebuild, false),
@@ -75,6 +80,9 @@ enum ToolchainScanner {
         Entry("Library/Caches/SwiftLint", "SwiftLint cache", "Swift tools", "Lint results cache. Recreated on the next run.", .safe, true),
         Entry(".terraform.d/plugin-cache", "Terraform provider cache", "Infrastructure", "Providers are downloaded again on `terraform init`.", .rebuild, false),
         Entry(".kube/cache", "kubectl discovery cache", "Infrastructure", "Recreated by the next kubectl command.", .safe, true),
+        Entry("Library/Caches/helm", "Helm cache", "Infrastructure", "Chart repository indexes and charts. Downloaded again by `helm repo update` and the next install.", .rebuild, false),
+        Entry(".pulumi/plugins", "Pulumi plugins", "Infrastructure", "Provider plugins. Downloaded again on the next `pulumi up`.", .rebuild, false),
+        Entry(".minikube/cache", "minikube downloads", "Infrastructure", "ISO, Kubernetes binaries and preloaded images. Downloaded again by the next `minikube start`.", .rebuild, false),
         Entry(".config/gcloud/logs", "Google Cloud SDK logs", "Infrastructure", "gcloud command logs.", .safe, true, contentsOnly: true),
         // AI / ML
         Entry(".cache/huggingface/hub", "Hugging Face models & datasets", "AI models", "Downloaded again (often many GB) the next time a script needs them.", .rebuild, false),
